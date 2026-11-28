@@ -1,16 +1,25 @@
+
+import pytest
+
 from harness.budget import Budget
 
 
-def test_budget_trips_on_usd():
-    b = Budget(max_usd=1.0)
-    assert b.ok()
-    b.charge(usd=1.0)
-    assert not b.ok()
+@pytest.mark.parametrize(
+    ("limit", "action", "expected"),
+    [
+        (1.0, lambda budget: budget.charge(usd=1.0), False),
+        (1, lambda budget: budget.record_replan(), False),
+    ],
+    ids=["usd_limit_exceeded", "replan_limit_exceeded"],
+)
+def test_budget_enforces_limits(limit, action, expected):
+    if isinstance(limit, float):
+        budget = Budget(max_usd=limit)
+    else:
+        budget = Budget(max_replans=limit)
 
+    assert budget.ok()
 
-def test_budget_trips_on_replans():
-    b = Budget(max_replans=1)
-    b.record_replan()
-    assert b.ok()
-    b.record_replan()
-    assert not b.ok()
+    action(budget)
+
+    assert budget.ok() is expected
